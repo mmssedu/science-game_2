@@ -333,6 +333,7 @@ let messageText = '';
 let stageIntroTimer = 0;
 let particles = [];                 // 효과 파티클
 let lifeResetPending = false;       // Life 0 처리 중 중복 재시작 방지
+let operationLimitNoticeShown = false; // 조작 횟수 소진 안내 중복 방지
 
 // ===== 유틸 =====
 const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
@@ -735,14 +736,14 @@ const STAGES = [
     ],
     mirrors: [
       // 거울A 중심(220,200): right->down 필요 → angle=1(\) 정답
-      // 기본 angle=1(\) (정답과 동일) → L1 레버는 OFF로 유지해야 함! (켜면 angle=0이 되어 빛이 위로 가버림)
-      {x:200, y:180, angle:1, leverId:'L1'},
+      // 기본 angle=0(/) (오답) → L1 레버를 켜야 센서에 도달함
+      {x:200, y:180, angle:0, leverId:'L1'},
       // 거울B 중심(1100,416): right->up 필요 → angle=0(/) 정답
       // 기본 angle=1(\) (정답과 다름) → L2 레버를 켜야 풀림!
       {x:1080, y:396, angle:1, leverId:'L2'},
       // 거울C 중심(660,300): left->up 필요 → angle=1(\) 정답
-      // 기본 angle=1(\) (정답과 동일) → L3 레버는 OFF로 유지해야 함! (켜면 angle=0이 되어 빛이 아래로)
-      {x:640, y:280, angle:1, leverId:'L3'},
+      // 기본 angle=0(/) (오답) → L3 레버를 켜야 센서에 도달함
+      {x:640, y:280, angle:0, leverId:'L3'},
     ],
     levers:  [
       {x:240, y:500, id:'L1', on:false},
@@ -759,11 +760,7 @@ const STAGES = [
       {x:340, y:360, w:80, h:80, switchId:'S1',
        posA:{x:340, y:360}, posB:{x:340, y:520}}
     ],
-    glassBlocks: [
-      // 장식용 - 굴절은 시각적으로 보여주되 풀이에 영향 없게
-      {x:800, y:140, w:60, h:60, switchId:null,
-       posA:{x:800, y:140}, posB:{x:800, y:140}}
-    ],
+    glassBlocks: [],
     barriers: [],
     sensors: [
       {x:220, y:500, dir:'up',   color:'#ffe680', on:false},   // 노란빛 센서
@@ -779,7 +776,7 @@ const STAGES = [
   {
     name: 'Stage 6',
     description: '다이얼 거울 입문 - 10도씩 회전시켜 비스듬한 센서에 빛을 맞추세요!',
-    spawn: {x:80, y:580},
+    spawn: {x:60, y:580},
     platforms: [
       {x:0, y:660, w:1280, h:60},
       {x:0, y:0, w:20, h:720},
@@ -815,7 +812,7 @@ const STAGES = [
   {
     name: 'Stage 7',
     description: '이중 다이얼 - 빛과 같은 색 센서가 켜지도록 두 거울을 10도씩 조절하세요!',
-    spawn: {x:80, y:580},
+    spawn: {x:60, y:580},
     platforms: [
       {x:0, y:660, w:1280, h:60},
       {x:0, y:0, w:20, h:720},
@@ -862,19 +859,24 @@ const STAGES = [
   /* ============== STAGE 8 ============== */
   {
     name: 'Stage 8',
-    description: '세 개의 다이얼 - 각 빛과 같은 색 센서에 맞는 각도를 찾아야 합니다.',
-    spawn: {x:80, y:580},
+    description: '세 개의 다이얼 - 높은 발판을 올라가며 각 빛과 같은 색 센서에 맞는 각도를 찾아야 합니다.',
+    spawn: {x:60, y:580},
     platforms: [
       {x:0, y:660, w:1280, h:60},
       {x:0, y:0, w:20, h:720},
       {x:1260, y:0, w:20, h:720},
-      {x:120, y:580, w:100, h:20},
-      {x:280, y:540, w:100, h:20},
-      {x:440, y:500, w:100, h:20},
-      {x:600, y:540, w:100, h:20},
-      {x:760, y:560, w:140, h:20},
-      {x:960, y:520, w:120, h:20},
-      {x:1120, y:560, w:100, h:20},
+      // D1까지 올라가는 좌측 계단
+      {x:120, y:580, w:110, h:20},
+      {x:280, y:540, w:105, h:20},
+      {x:440, y:500, w:105, h:20},
+      {x:570, y:450, w:115, h:20},
+      {x:500, y:390, w:120, h:20},
+      // D2·D3 접근용 우측 고지대
+      {x:720, y:560, w:110, h:20},
+      {x:850, y:500, w:110, h:20},
+      {x:980, y:440, w:110, h:20},
+      {x:1060, y:370, w:120, h:20},
+      {x:940, y:300, w:110, h:20},
     ],
     hazards: [
       {x:200, y:640, w:80, h:20},
@@ -883,6 +885,11 @@ const STAGES = [
       {x:700, y:640, w:60, h:20},
       {x:900, y:640, w:60, h:20},
       {x:1080, y:640, w:80, h:20},
+      // 발판 위 소형 함정: 착지 공간을 남겨 두고 배치
+      {x:362, y:528, w:18, h:12},
+      {x:660, y:438, w:18, h:12},
+      {x:933, y:488, w:18, h:12},
+      {x:1070, y:358, w:18, h:12},
     ],
     lightSources: [
       {x:1220, y:300, dir:'left',  color:'#ffe680'},
@@ -895,9 +902,9 @@ const STAGES = [
       {x:1100, y:180, angle:3, angleDeg:80,  dialId:'D3'},
     ],
     dials: [
-      {x:450, y:460, id:'D1', angle:3, angleDeg:80},
-      {x:770, y:520, id:'D2', angle:1, angleDeg:130},
-      {x:980, y:480, id:'D3', angle:3, angleDeg:80},
+      {x:535, y:350, id:'D1', angle:3, angleDeg:80},
+      {x:1015, y:400, id:'D2', angle:1, angleDeg:130},
+      {x:970, y:260, id:'D3', angle:3, angleDeg:80},
     ],
     levers: [], switches: [],
     waterBlocks: [], glassBlocks: [], barriers: [],
@@ -914,8 +921,8 @@ const STAGES = [
   /* ============== STAGE 9 ============== */
   {
     name: 'Stage 9',
-    description: '복합 퍼즐 - 4개 다이얼과 4개 색 센서. 빛과 같은 색 센서를 찾아 맞추세요!',
-    spawn: {x:80, y:580},
+    description: '복합 퍼즐 - 2개의 빛을 각각 여러 거울에 연속 반사시켜 같은 색 센서에 닿게 하세요!',
+    spawn: {x:60, y:580},
     platforms: [
       {x:0, y:660, w:1280, h:60},
       {x:0, y:0, w:20, h:720},
@@ -930,8 +937,7 @@ const STAGES = [
       {x:920, y:480, w:100, h:20},
       {x:920, y:560, w:100, h:20},
       {x:1080, y:440, w:100, h:20},
-      {x:1080, y:560, w:140, h:20},
-      {x:640, y:180, w:40, h:25},
+      {x:1080, y:560, w:100, h:20},
     ],
     hazards: [
       {x:200, y:640, w:80, h:20},
@@ -943,57 +949,61 @@ const STAGES = [
       {x:1130, y:640, w:20, h:20},
     ],
     lightSources: [
-      {x:60,   y:200, dir:'right', color:'#ffe680'},
-      {x:1220, y:400, dir:'left',  color:'#a0e8ff'},
-      {x:900,  y:60,  dir:'down',  color:'#ff9bff'},
-      {x:1220, y:200, dir:'left',  color:'#b8ff80'},
+      {x:60,   y:120, dir:'right', color:'#ffe680'},
+      {x:1220, y:180, dir:'left',  color:'#a0e8ff'},
     ],
     mirrors: [
-      {x:380,  y:180, angle:0, angleDeg:170, dialId:'D1'},
-      {x:880,  y:380, angle:3, angleDeg:70,  dialId:'D2'},
-      {x:880,  y:180, angle:0, angleDeg:30,  dialId:'D3'},
-      {x:1100, y:180, angle:1, angleDeg:110, dialId:'D4'},
+      // 노란빛: 광원 → D1(20°) → D2(10°) → 노란 센서
+      {x:240,  y:100, angle:2, angleDeg:0,   dialId:'D1'},
+      {x:540,  y:352, angle:0, angleDeg:170, dialId:'D2'},
+      // 파란빛: 광원 → D3(160°) → D4(170°) → 파란 센서
+      // D2와 D4의 반사 경로가 겹치지 않도록 D4를 별도 궤도로 재배치
+      {x:1000, y:160, angle:1, angleDeg:140, dialId:'D3'},
+      {x:770,  y:353, angle:0, angleDeg:150, dialId:'D4'},
     ],
     dials: [
-      {x:450, y:460, id:'D1', angle:0, angleDeg:170},
-      {x:620, y:420, id:'D2', angle:3, angleDeg:70},
-      {x:770, y:380, id:'D3', angle:0, angleDeg:30},
-      {x:1090,y:520, id:'D4', angle:1, angleDeg:110},
+      {x:450, y:460, id:'D1', angle:2, angleDeg:0},
+      {x:620, y:420, id:'D2', angle:0, angleDeg:170},
+      {x:770, y:380, id:'D3', angle:1, angleDeg:140},
+      {x:1090,y:520, id:'D4', angle:0, angleDeg:150},
     ],
     levers: [], switches: [],
     waterBlocks: [], glassBlocks: [], barriers: [],
     sensors: [
-      {x:584,  y:354, dir:'up', color:'#ffe680', on:false},
-      {x:1145, y:489, dir:'up', color:'#a0e8ff', on:false},
-      {x:1116, y:325, dir:'up', color:'#ff9bff', on:false},
-      {x:1078, y:436, dir:'up', color:'#b8ff80', on:false},
+      {x:860, y:263, dir:'left',  color:'#ffe680', on:false},
+      {x:500, y:264, dir:'right', color:'#a0e8ff', on:false},
     ],
-    doors: [{x:1180, y:540, w:30, h:120, requiredSensors:[0,1,2,3], open:false}],
+    doors: [{x:1180, y:540, w:30, h:120, requiredSensors:[0,1], open:false}],
     exits: [{x:1200, y:560, w:50, h:100}],
-    clearMsg: 'Stage 9 클리어! 네 개의 다이얼을 모두 다른 반사 경로에 맞췄습니다. 대단해요!'
+    clearMsg: 'Stage 9 클리어! 두 개의 빛을 각각 두 번씩 정확히 반사시켜 센서에 도달시켰습니다!'
   },
 
   /* ============== STAGE 10 (FINAL) ============== */
   {
     name: 'Stage 10',
-    description: '최후의 퍼즐! 5개 다이얼 + 5개 색 센서. 같은 색의 빛과 센서를 매칭하세요!',
-    spawn: {x:80, y:580},
+    description: '최후의 퍼즐! 높은 발판의 다이얼을 찾아 3개의 빛이 각각 여러 거울을 거쳐 같은 색 센서에 닿도록 설계하세요!',
+    spawn: {x:60, y:580},
     platforms: [
       {x:0, y:660, w:1280, h:60},
       {x:0, y:0, w:20, h:720},
       {x:1260, y:0, w:20, h:720},
+      // 좌측 고지대: D1·D2 접근
       {x:120, y:580, w:100, h:20},
-      {x:280, y:540, w:80, h:20},
-      {x:280, y:460, w:80, h:20},
-      {x:460, y:500, w:80, h:20},
-      {x:500, y:540, w:80, h:20},
-      {x:620, y:500, w:80, h:20},
-      {x:620, y:580, w:80, h:20},
-      {x:800, y:540, w:80, h:20},
-      {x:900, y:500, w:80, h:20},
-      {x:1020, y:540, w:80, h:20},
-      {x:1140, y:500, w:100, h:20},
-      {x:1140, y:580, w:120, h:20},
+      {x:260, y:540, w:90, h:20},
+      {x:380, y:490, w:90, h:20},
+      {x:500, y:440, w:90, h:20},
+      {x:360, y:390, w:100, h:20},
+      // 중앙 고지대: D3·D4 접근
+      {x:620, y:580, w:90, h:20},
+      {x:720, y:520, w:90, h:20},
+      {x:820, y:460, w:90, h:20},
+      {x:690, y:400, w:100, h:20},
+      // 우측 고지대: D5·D6 및 출구 접근
+      {x:930, y:560, w:90, h:20},
+      {x:1030, y:500, w:90, h:20},
+      {x:1120, y:440, w:70, h:20},
+      {x:1040, y:370, w:95, h:20},
+      {x:1140, y:580, w:40, h:20},
     ],
     hazards: [
       {x:200, y:640, w:80, h:20},
@@ -1004,49 +1014,105 @@ const STAGES = [
       {x:920, y:640, w:80, h:20},
       {x:1060,y:640, w:80, h:20},
       {x:1140,y:640, w:12, h:20},
+      // 발판 위 소형 함정: 우회 또는 점프로 피할 수 있게 작게 배치
+      {x:330, y:528, w:16, h:12},
+      {x:445, y:478, w:16, h:12},
+      {x:775, y:508, w:16, h:12},
+      {x:875, y:448, w:16, h:12},
+      {x:1085,y:488, w:16, h:12},
+      {x:1115,y:358, w:16, h:12},
     ],
     lightSources: [
       {x:60,   y:100, dir:'right', color:'#ffe680'},
-      {x:60,   y:400, dir:'right', color:'#a0e8ff'},
-      {x:60,   y:200, dir:'right', color:'#ff9bff'},
-      {x:800,  y:30,  dir:'down',  color:'#b8ff80'},
-      {x:1220, y:300, dir:'left',  color:'#ffd0a0'},
+      {x:1220, y:160, dir:'left',  color:'#a0e8ff'},
+      {x:60,   y:300, dir:'right', color:'#ff9bff'},
     ],
     mirrors: [
-      {x:380, y:80,  angle:0, angleDeg:170, dialId:'D1'},
-      {x:380, y:380, angle:1, angleDeg:120, dialId:'D2'},
-      {x:780, y:180, angle:1, angleDeg:130, dialId:'D3'},
-      {x:780, y:40,  angle:3, angleDeg:90,  dialId:'D4'},
-      {x:980, y:280, angle:3, angleDeg:80,  dialId:'D5'},
+      // 노란빛: 광원 → D1(20°) → D2(10°) → 노란 센서
+      {x:240,  y:80,  angle:2, angleDeg:0,   dialId:'D1'},
+      {x:540,  y:332, angle:0, angleDeg:170, dialId:'D2'},
+      // 파란빛: 광원 → D3(160°) → D4(170°) → 파란 센서
+      {x:1000, y:140, angle:1, angleDeg:140, dialId:'D3'},
+      {x:770,  y:333, angle:0, angleDeg:150, dialId:'D4'},
+      // 분홍빛: 광원 → D5(160°) → D6(170°) → 분홍 센서
+      {x:340,  y:280, angle:1, angleDeg:140, dialId:'D5'},
+      {x:640,  y:28,  angle:0, angleDeg:150, dialId:'D6'},
     ],
     dials: [
-      {x:470, y:460, id:'D1', angle:0, angleDeg:170},
-      {x:290, y:420, id:'D2', angle:1, angleDeg:120},
-      {x:630, y:460, id:'D3', angle:1, angleDeg:130},
-      {x:810, y:500, id:'D4', angle:3, angleDeg:90},
-      {x:910, y:460, id:'D5', angle:3, angleDeg:80},
+      {x:390, y:350, id:'D1', angle:2, angleDeg:0},
+      {x:530, y:400, id:'D2', angle:0, angleDeg:170},
+      {x:720, y:360, id:'D3', angle:1, angleDeg:140},
+      {x:850, y:420, id:'D4', angle:0, angleDeg:150},
+      {x:1065,y:330, id:'D5', angle:1, angleDeg:140},
+      {x:1140,y:400, id:'D6', angle:0, angleDeg:150},
     ],
-    levers:  [{x:510, y:500, id:'TRAP', on:false}],
-    switches: [],
-    waterBlocks: [], glassBlocks: [],
-    barriers: [
-      {x:600, y:180, w:40, h:40, switchId:'TRAP', invert:true},
-    ],
+    levers: [], switches: [],
+    waterBlocks: [], glassBlocks: [], barriers: [],
     sensors: [
-      {x:584,  y:254, dir:'up', color:'#ffe680', on:false},
-      {x:520,  y:192, dir:'up', color:'#a0e8ff', on:false},
-      {x:984,  y:46,  dir:'up', color:'#ff9bff', on:false},
-      {x:592,  y:180, dir:'up', color:'#b8ff80', on:false},
-      {x:1192, y:461, dir:'up', color:'#ffd0a0', on:false},
+      {x:850, y:246, dir:'left',  color:'#ffe680', on:false},
+      {x:500, y:247, dir:'right', color:'#a0e8ff', on:false},
+      {x:950, y:154, dir:'left',  color:'#ff9bff', on:false},
     ],
-    doors:   [{x:1180, y:540, w:30, h:120, requiredSensors:[0,1,2,3,4], open:false}],
+    doors:   [{x:1180, y:540, w:30, h:120, requiredSensors:[0,1,2], open:false}],
     exits:   [{x:1200, y:560, w:50, h:100}],
-    clearMsg: '🏆 Stage 10 클리어! 10도 단위 다이얼과 여러 방향의 비스듬한 센서를 모두 해결했습니다!'
+    clearMsg: '🏆 Stage 10 클리어! 세 개의 빛을 각각 여러 거울에서 정확히 반사시켜 마지막 문을 열었습니다!'
   }
 ];
+
+// ===== 조작 횟수 제한 =====
+const DEFAULT_TOGGLE_USES = 1;  // 레버·스위치: 한 번만 조작
+// 다이얼은 10도 단위 퍼즐 조작감을 위해 횟수 제한을 두지 않습니다.
+
+function initControlUseLimit(obj, type){
+  if(!obj) return;
+  if(type === 'dial'){
+    obj.maxUses = null;
+    obj._uses = 0;
+    return;
+  }
+  if(typeof obj.maxUses !== 'number'){
+    obj.maxUses = DEFAULT_TOGGLE_USES;
+  }
+  obj._uses = 0;
+}
+function getControlUsesLeft(obj){
+  if(typeof obj?.maxUses !== 'number') return Infinity;
+  return Math.max(0, obj.maxUses - (obj._uses ?? 0));
+}
+function canUseControl(obj){
+  return getControlUsesLeft(obj) > 0;
+}
+function markControlUsed(obj){
+  if(typeof obj?.maxUses !== 'number') return;
+  obj._uses = (obj._uses ?? 0) + 1;
+}
+function allControlsExhausted(){
+  if(!stage) return false;
+  const controls = [
+    ...(stage.levers || []),
+    ...(stage.switches || []),
+  ];
+  if(controls.length === 0) return false;
+  return controls.every(c => getControlUsesLeft(c) <= 0);
+}
+function checkOperationLimitState(){
+  if(!stage || gameState !== STATE.PLAYING) return;
+  computeLightPaths();
+  if(allControlsExhausted() && !allDoorsOpen() && !operationLimitNoticeShown){
+    operationLimitNoticeShown = true;
+    showMessage('모든 조작 가능 횟수를 사용했습니다. 클리어가 어렵다면 ↻ 재시작 버튼을 눌러 다시 시작해보세요.', 4500);
+  }
+}
+function controlUseLabel(obj){
+  if(!obj || !obj.id) return '';
+  if(typeof obj.maxUses !== 'number') return obj.id;
+  return `${obj.id} ${getControlUsesLeft(obj)}/${obj.maxUses}`;
+}
+
 // ===== 스테이지 로드 =====
 function loadStage(idx){
   lifeResetPending = false;
+  operationLimitNoticeShown = false;
   currentStageIdx = idx;
   const tpl = STAGES[idx];
   // 깊은 복사 (state 초기화)
@@ -1068,6 +1134,9 @@ function loadStage(idx){
   });
   stage.waterBlocks.forEach(b => { b._cur = 'A'; });
   stage.glassBlocks.forEach(b => { b._cur = 'A'; });
+  stage.levers.forEach(lv => initControlUseLimit(lv, 'lever'));
+  stage.switches.forEach(sw => initControlUseLimit(sw, 'switch'));
+  (stage.dials || []).forEach(dl => initControlUseLimit(dl, 'dial'));
   stage.tutorialState = 0;     // 튜토리얼 진행도
   stage._tutMoved = false;
   stage._tutJumped = false;
@@ -1258,6 +1327,13 @@ function tryInteract(){
   }
   if(!target) return;
 
+  if(!canUseControl(target.obj)){
+    showMessage(`${target.obj.id || '이 장치'}는 더 이상 조작할 수 없습니다.`, 1400);
+    checkOperationLimitState();
+    return;
+  }
+  markControlUsed(target.obj);
+
   if(target.type === 'lever'){
     target.obj.on = !target.obj.on;
     // 레버 토글 -> 연결된 거울 회전
@@ -1303,6 +1379,8 @@ function tryInteract(){
     }
     spawnSparkle(dl.x+18, dl.y);
   }
+
+  checkOperationLimitState();
 }
 
 function tryTutorialAdvance(trigger){
@@ -1640,8 +1718,7 @@ function draw(){
   for(const lv of stage.levers) drawLever(lv);
   for(const sw of stage.switches) drawSwitch(sw);
 
-  // 8-1) 조작 장치 ↔ 광학 기구 매칭 표시(가장 위에 다시 표시)
-  drawControlMatchOverlays();
+  // 8-1) 매칭 표시는 각 장치와 광학 기구의 라벨만 사용합니다.
 
   // 9) 문, 출구
   for(const d of stage.doors) drawDoor(d);
@@ -1855,44 +1932,7 @@ function drawMatchRing(x, y, r, id){
 }
 
 function drawControlMatchOverlays(){
-  if(!stage) return;
-
-  // 조작 장치 쪽 표시
-  for(const lv of stage.levers||[]){
-    drawMatchRing(lv.x+18, lv.y+22, 25, lv.id);
-    drawMatchBadge(lv.x+18, lv.y-18, lv.id, controlIdColor(lv.id));
-  }
-  for(const sw of stage.switches||[]){
-    drawMatchRing(sw.x+18, sw.y+18, 25, sw.id);
-    drawMatchBadge(sw.x+18, sw.y-18, sw.id, controlIdColor(sw.id));
-  }
-  for(const dl of stage.dials||[]){
-    drawMatchRing(dl.x+18, dl.y+18, 28, dl.id);
-    drawMatchBadge(dl.x+18, dl.y+54, dl.id, controlIdColor(dl.id));
-  }
-
-  // 광학 기구 쪽 표시
-  for(const m of stage.mirrors||[]){
-    const id = m.dialId || m.leverId;
-    if(!id) continue;
-    drawMatchRing(m.x+20, m.y+20, 30, id);
-    drawMatchBadge(m.x+20, m.y-16, id, controlIdColor(id));
-  }
-  for(const b of stage.waterBlocks||[]){
-    if(!b.switchId) continue;
-    drawMatchRing(b.x+b.w/2, b.y+b.h/2, Math.max(b.w,b.h)/2+8, b.switchId);
-    drawMatchBadge(b.x+b.w/2, b.y-14, b.switchId, controlIdColor(b.switchId));
-  }
-  for(const b of stage.glassBlocks||[]){
-    if(!b.switchId) continue;
-    drawMatchRing(b.x+b.w/2, b.y+b.h/2, Math.max(b.w,b.h)/2+8, b.switchId);
-    drawMatchBadge(b.x+b.w/2, b.y-14, b.switchId, controlIdColor(b.switchId));
-  }
-  for(const b of stage.barriers||[]){
-    if(!b.switchId) continue;
-    drawMatchRing(b.x+b.w/2, b.y+b.h/2, Math.max(b.w,b.h)/2+8, b.switchId);
-    drawMatchBadge(b.x+b.w/2, b.y-14, b.switchId, controlIdColor(b.switchId));
-  }
+  // 굵은 링/점선 없이 라벨만 사용합니다. 실제 라벨은 각 draw 함수에서 표시합니다.
 }
 
 function drawRefractBlock(b, type){
@@ -2163,7 +2203,7 @@ function drawDial(dl){
   ctx.restore();
 
   // 하단 매칭 라벨
-  drawMatchBadge(dl.x+18, dl.y+48, dl.id, matchColor);
+  drawMatchBadge(dl.x+18, dl.y+48, controlUseLabel(dl), matchColor);
 
   // 상호작용 힌트 (플레이어 근처)
   const px = player.x+player.w/2, py = player.y+player.h/2;
@@ -2193,7 +2233,7 @@ function drawLever(lv){
   ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.restore();
-  drawMatchBadge(lv.x+18, lv.y-12, lv.id, matchColor);
+  drawMatchBadge(lv.x+18, lv.y-12, controlUseLabel(lv), matchColor);
 
   // 작동 가능 표시
   const px = player.x + player.w/2;
@@ -2222,7 +2262,7 @@ function drawSwitch(sw){
   ctx.textAlign = 'center';
   ctx.fillText(sw.on ? 'ON' : 'OFF', sw.x+18, sw.y+22);
   ctx.restore();
-  drawMatchBadge(sw.x+18, sw.y-12, sw.id, matchColor);
+  drawMatchBadge(sw.x+18, sw.y-12, controlUseLabel(sw), matchColor);
 
   const px = player.x + player.w/2, py = player.y + player.h/2;
   if(Math.hypot(sw.x+18-px, sw.y+18-py) < 60){
